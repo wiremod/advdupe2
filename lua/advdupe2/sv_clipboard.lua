@@ -14,6 +14,7 @@ AdvDupe2.JobManager.PastingHook = false
 AdvDupe2.JobManager.Queue = {}
 
 local debugConvar = GetConVar("AdvDupe2_DebugInfo")
+local spawnRateConvar = GetConVar("AdvDupe2_SpawnRate")
 
 local function CallPostEntityPaste(Ent, Player, CreatedEntities)
 	if not Ent.PostEntityPaste then return end
@@ -192,7 +193,7 @@ local function CopyEntTable(Ent, Offset)
 	if (Tab.ModelScale == 1) then Tab.ModelScale = nil end
 
 	if(Tab.Class == "gmod_cameraprop")then
-		Tab.key = Ent:GetNetworkedInt("key")
+		Tab.key = Ent:GetNWInt("key")
 	end
 
 	-- Allow the entity to override the class
@@ -469,7 +470,7 @@ AdvDupe2.duplicator.Copy = Copy
 ]]
 function AdvDupe2.duplicator.AreaCopy(ply, Entities, Offset, CopyOutside)
 	local Constraints, EntTable, ConstraintTable = {}, {}, {}
-	local index, add, AddEnts, AddConstrs, ConstTable, EntTab
+	local index, add, ConstTable, EntTab
 
 	for _, Ent in pairs(Entities) do
 		index = Ent:EntIndex()
@@ -727,6 +728,15 @@ local function CreateConstraintFromTable(Constraint, EntityList, EntityTable, Pl
 	return Ent
 end
 
+local function ReportModifierError(Player, Type, err)
+	local msg = "Error applying entity modifer, \"" .. tostring(Type) .. "\". ERROR: " .. tostring(err)
+	if (Player) then
+		Player:ChatPrint(msg)
+	else
+		print(msg)
+	end
+end
+
 local function ApplyEntityModifiers(Player, Ent)
 	if not Ent.EntityMods then return end
 	if Ent.EntityMods.trail then
@@ -738,33 +748,15 @@ local function ApplyEntityModifiers(Player, Ent)
 		local ModFunction = duplicator.EntityModifiers[Type]
 		if (ModFunction) then
 			local ok, err = pcall(ModFunction, Player, Ent, Data)
-			if (not ok) then
-				if (Player) then
-					Player:ChatPrint('Error applying entity modifer, "' .. tostring(Type) .. '". ERROR: ' .. err)
-				else
-					print('Error applying entity modifer, "' .. tostring(Type) .. '". ERROR: ' .. err)
-				end
-			end
+			if (not ok) then ReportModifierError(Player, Type, err) end
 		end
 	end
-	if (Ent.EntityMods["mass"] and duplicator.EntityModifiers["mass"]) then
-		local ok, err = pcall(duplicator.EntityModifiers["mass"], Player, Ent, Ent.EntityMods["mass"])
-		if (not ok) then
-			if (Player) then
-				Player:ChatPrint('Error applying entity modifer, "mass". ERROR: ' .. err)
-			else
-				print('Error applying entity modifer, "' .. tostring(Type) .. '". ERROR: ' .. err)
-			end
-		end
-	end
-	if(Ent.EntityMods["buoyancy"] and duplicator.EntityModifiers["buoyancy"]) then
-		local ok, err = pcall(duplicator.EntityModifiers["buoyancy"], Player, Ent, Ent.EntityMods["buoyancy"])
-		if (not ok) then
-			if (Player) then
-				Player:ChatPrint('Error applying entity modifer, "buoyancy". ERROR: ' .. err)
-			else
-				print('Error applying entity modifer, "' .. tostring(Type) .. '". ERROR: ' .. err)
-			end
+
+	for _, Type in ipairs({"mass", "buoyancy"}) do
+		local ModFunction = duplicator.EntityModifiers[Type]
+		if (Ent.EntityMods[Type] and ModFunction) then
+			local ok, err = pcall(ModFunction, Player, Ent, Ent.EntityMods[Type])
+			if (not ok) then ReportModifierError(Player, Type, err) end
 		end
 	end
 end
@@ -779,7 +771,7 @@ local function ApplyBoneModifiers(Player, Ent)
 				if (Ent.PhysicsObjects[Bone]) then
 					local ok, err = pcall(ModFunction, Player, Ent, Bone, PhysObj, Ent.BoneMods[Bone][Type])
 					if (not ok) then
-						Player:ChatPrint('Error applying bone modifer, "' .. tostring(Type) .. '". ERROR: ' .. err)
+						Player:ChatPrint("Error applying bone modifer, \"" .. tostring(Type) .. "\". ERROR: " .. err)
 					end
 				end
 			end
@@ -1262,6 +1254,32 @@ function AdvDupe2.duplicator.Paste(Player, EntityList, ConstraintList, Position,
 	return CreatedEntities, CreatedConstraints
 end
 
+local function HasFreezingConstraint(Ent)
+	if (Ent.Constraints == nil) then return false end
+
+	for _, c in pairs(Ent.Constraints) do
+		if (c and gtSetupTable.CONSTRAINT[c.Type]) then return true end
+	end
+
+	return false
+end
+
+-- Applies the freeze state of physics object i after pasting
+local function UpdatePhysicsFreeze(Player, Ent, i, unfreeze, preservefrozenstate, physicsInfo)
+	local phys = Ent:GetPhysicsObjectNum(i)
+	if (not IsValid(phys)) then return end
+
+	if (unfreeze or (preservefrozenstate and physicsInfo[i].Frozen)) then
+		phys:EnableMotion(true) -- Unfreeze, or restore the original frozen state
+		phys:Wake()
+	elseif (preservefrozenstate) then
+		Player:AddFrozenPhysicsObject(Ent, phys)
+	elseif (phys:IsMoveable()) then
+		phys:EnableMotion(false) -- Freeze the entity and all of its objects
+		Player:AddFrozenPhysicsObject(Ent, phys)
+	end
+end
+
 local function AdvDupe2_Spawn()
 
 	local Queue = AdvDupe2.JobManager.Queue[AdvDupe2.JobManager.CurrentPlayer]
@@ -1423,7 +1441,7 @@ local function AdvDupe2_Spawn()
 			end
 
 			undo.Create(undotxt)
-			local phys, edit, mass
+			local edit, mass
 			for k, v in pairs(Queue.CreatedEntities) do
 				if (not IsValid(v)) then
 					v = nil
@@ -1431,13 +1449,8 @@ local function AdvDupe2_Spawn()
 					edit = true
 					if (Queue.EntityList[k].BuildDupeInfo.DupeParentID ~= nil and Queue.Parenting) then
 						v:SetParent(Queue.CreatedEntities[Queue.EntityList[k].BuildDupeInfo.DupeParentID])
-						if (v.Constraints ~= nil) then
-							for i, c in pairs(v.Constraints) do
-								if (c and gtSetupTable.CONSTRAINT[c.Type]) then
-									edit = false
-									break
-								end
-							end
+						if HasFreezingConstraint(v) then
+							edit = false
 						end
 						if (edit and IsValid(v:GetPhysicsObject())) then
 							mass = v:GetPhysicsObject():GetMass()
@@ -1452,37 +1465,8 @@ local function AdvDupe2_Spawn()
 					end
 
 					local physCount = v:GetPhysicsObjectCount() - 1
-
-					if (unfreeze) then
-						for i = 0, physCount do
-							phys = v:GetPhysicsObjectNum(i)
-							if (IsValid(phys)) then
-								phys:EnableMotion(true) -- Unfreeze the entitiy and all of its objects
-								phys:Wake()
-							end
-						end
-					elseif (preservefrozenstate) then
-						for i = 0, physCount do
-							phys = v:GetPhysicsObjectNum(i)
-							if (IsValid(phys)) then
-								if (Queue.EntityList[k].BuildDupeInfo.PhysicsObjects[i].Frozen) then
-									phys:EnableMotion(true) -- Restore the entity and all of its objects to their original frozen state
-									phys:Wake()
-								else
-									Queue.Player:AddFrozenPhysicsObject(v, phys)
-								end
-							end
-						end
-					else
-						for i = 0, physCount do
-							phys = v:GetPhysicsObjectNum(i)
-							if (IsValid(phys)) then
-								if (phys:IsMoveable()) then
-									phys:EnableMotion(false) -- Freeze the entitiy and all of its objects
-									Queue.Player:AddFrozenPhysicsObject(v, phys)
-								end
-							end
-						end
+					for i = 0, physCount do
+						UpdatePhysicsFreeze(Queue.Player, v, i, unfreeze, preservefrozenstate, Queue.EntityList[k].BuildDupeInfo.PhysicsObjects)
 					end
 
 					if (not edit or not Queue.DisableParents) then
@@ -1525,7 +1509,7 @@ end
 local ticktotal = 0
 local function ErrorCatchSpawning()
 
-	ticktotal = ticktotal + math.max(GetConVarNumber("AdvDupe2_SpawnRate"), 0.01)
+	ticktotal = ticktotal + math.max(spawnRateConvar:GetFloat(), 0.01)
 	while ticktotal >= 1 do
 		ticktotal = ticktotal - 1
 		local status, err = pcall(AdvDupe2_Spawn)
