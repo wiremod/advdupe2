@@ -15,6 +15,11 @@ AdvDupe2.JobManager.Queue = {}
 
 local debugConvar = GetConVar("AdvDupe2_DebugInfo")
 
+local function CallPostEntityPaste(Ent, Player, CreatedEntities)
+	if not Ent.PostEntityPaste then return end
+	xpcall(Ent.PostEntityPaste, ErrorNoHaltWithStack, Ent, Player, Ent, CreatedEntities)
+end
+
 local gtSetupTable = {
 	SERIAL = {
 		[TYPE_BOOL]   = true,
@@ -1210,13 +1215,7 @@ function AdvDupe2.duplicator.Paste(Player, EntityList, ConstraintList, Position,
 
 		undo.Create(undotxt)
 		for _, v in pairs(CreatedEntities) do
-			-- If the entity has a PostEntityPaste function tell it to use it now
-			if v.PostEntityPaste then
-				local status, valid = pcall(v.PostEntityPaste, v, Player, v, CreatedEntities)
-				if (not status) then
-					print("AD2 PostEntityPaste Error: " .. tostring(valid))
-				end
-			end
+			CallPostEntityPaste(v, Player, CreatedEntities)
 
 			if IsValid(v:GetPhysicsObject()) then
 				v:GetPhysicsObject():EnableMotion(false)
@@ -1235,13 +1234,7 @@ function AdvDupe2.duplicator.Paste(Player, EntityList, ConstraintList, Position,
 	else
 
 		for _, v in pairs(CreatedEntities) do
-			-- If the entity has a PostEntityPaste function tell it to use it now
-			if v.PostEntityPaste then
-				local status, valid = pcall(v.PostEntityPaste, v, Player, v, CreatedEntities)
-				if (not status) then
-					print("AD2 PostEntityPaste Error: " .. tostring(valid))
-				end
-			end
+			CallPostEntityPaste(v, Player, CreatedEntities)
 
 			if IsValid(v:GetPhysicsObject()) then
 				v:GetPhysicsObject():EnableMotion(false)
@@ -1367,13 +1360,7 @@ local function AdvDupe2_Spawn()
 				ApplyEntityModifiers(Queue.Player, Ent)
 				ApplyBoneModifiers(Queue.Player, Ent)
 
-				-- If the entity has a PostEntityPaste function tell it to use it now
-				if Ent.PostEntityPaste then
-					local status, valid = pcall(Ent.PostEntityPaste, Ent, Queue.Player, Ent, Queue.CreatedEntities)
-					if (not status) then
-						print("AD2 PostEntityPaste Error: " .. tostring(valid))
-					end
-				end
+				CallPostEntityPaste(Ent, Queue.Player, Queue.CreatedEntities)
 			end
 
 			Queue.Entity = false
