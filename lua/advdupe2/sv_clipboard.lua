@@ -1239,16 +1239,6 @@ function AdvDupe2.duplicator.Paste(Player, EntityList, ConstraintList, Position,
 	return CreatedEntities, CreatedConstraints
 end
 
-local function HasFreezingConstraint(Ent)
-	if (Ent.Constraints == nil) then return false end
-
-	for _, c in pairs(Ent.Constraints) do
-		if (c and gtSetupTable.CONSTRAINT[c.Type]) then return true end
-	end
-
-	return false
-end
-
 -- Applies the freeze state of physics object i after pasting
 local function UpdatePhysicsFreeze(Player, Ent, i, unfreeze, preservefrozenstate, physicsInfo)
 	local phys = Ent:GetPhysicsObjectNum(i)
@@ -1429,26 +1419,13 @@ local function AdvDupe2_Spawn()
 			end
 
 			undo.Create(undotxt)
-			local edit, mass
+
 			for k, v in pairs(Queue.CreatedEntities) do
 				if (not IsValid(v)) then
 					v = nil
 				else
-					edit = true
 					if (Queue.EntityList[k].BuildDupeInfo.DupeParentID ~= nil and Queue.Parenting) then
 						v:SetParent(Queue.CreatedEntities[Queue.EntityList[k].BuildDupeInfo.DupeParentID])
-						if HasFreezingConstraint(v) then
-							edit = false
-						end
-						if (edit and IsValid(v:GetPhysicsObject())) then
-							mass = v:GetPhysicsObject():GetMass()
-							v:SetCollisionGroup(COLLISION_GROUP_WORLD)
-							v:GetPhysicsObject():EnableMotion(false)
-							v:GetPhysicsObject():Sleep()
-							v:GetPhysicsObject():SetMass(mass)
-						end
-					else
-						edit = false
 					end
 
 					local physCount = v:GetPhysicsObjectCount() - 1
@@ -1456,10 +1433,7 @@ local function AdvDupe2_Spawn()
 						UpdatePhysicsFreeze(Queue.Player, v, i, unfreeze, preservefrozenstate, Queue.EntityList[k].BuildDupeInfo.PhysicsObjects)
 					end
 
-					if (not edit or not Queue.DisableParents) then
-						v:SetNotSolid(v.SolidMod)
-					end
-
+					v:SetNotSolid(v.SolidMod)
 					undo.AddEntity(v)
 				end
 			end
