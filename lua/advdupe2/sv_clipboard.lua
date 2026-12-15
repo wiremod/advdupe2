@@ -1442,7 +1442,6 @@ local function AdvDupe2_Spawn()
 						end
 						if (edit and IsValid(v:GetPhysicsObject())) then
 							mass = v:GetPhysicsObject():GetMass()
-							v:PhysicsInitShadow(false, false)
 							v:SetCollisionGroup(COLLISION_GROUP_WORLD)
 							v:GetPhysicsObject():EnableMotion(false)
 							v:GetPhysicsObject():Sleep()
