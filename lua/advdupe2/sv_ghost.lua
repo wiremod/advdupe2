@@ -2,9 +2,19 @@
 util.AddNetworkString("AdvDupe2_SendGhosts")
 util.AddNetworkString("AdvDupe2_AddGhost")
 
+local function WriteGhostColor(EntTable)
+	local mod = EntTable.EntityMods and EntTable.EntityMods.colour
+	local col = mod and mod.Color
+	net.WriteUInt( col and col.r or 255, 8 )
+	net.WriteUInt( col and col.g or 255, 8 )
+	net.WriteUInt( col and col.b or 255, 8 )
+	net.WriteUInt( col and col.a or 255, 8 )
+end
+
 function AdvDupe2.SendGhost(ply, AddOne)
 	net.Start("AdvDupe2_AddGhost")
 		net.WriteString(AddOne.Model)
+		WriteGhostColor(AddOne)
 		net.WriteInt(#AddOne.PhysicsObjects, 8)
 		for i=0, #AddOne.PhysicsObjects do
 			net.WriteAngle(AddOne.PhysicsObjects[i].Angle)
@@ -59,6 +69,7 @@ function AdvDupe2.SendGhosts(ply)
 		net.WriteInt(cnt-1, 16)
 		for i=1, #temp do
 			net.WriteInt(mdls[i], 16)
+			WriteGhostColor(temp[i])
 			net.WriteInt(#temp[i].PhysicsObjects, 8)
 			for k=0, #temp[i].PhysicsObjects do
 				net.WriteAngle(temp[i].PhysicsObjects[k].Angle)
