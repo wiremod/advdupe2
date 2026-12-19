@@ -115,13 +115,10 @@ function ENT:AddGhosts()
 			GhostEntity:SetMoveType( MOVETYPE_NONE )
 			GhostEntity:SetSolid( SOLID_VPHYSICS );
 			GhostEntity:SetNotSolid( true )
+
+			local col = EntTable.Color
 			GhostEntity:SetRenderMode( RENDERMODE_TRANSCOLOR )
-			local col = EntTable.EntityMods and EntTable.EntityMods.colour and EntTable.EntityMods.colour.Color
-			if col then
-				GhostEntity:SetColor( Color( col.r, col.g, col.b, math.Clamp( col.a or 150, 50, 150 ) ) )
-			else
-				GhostEntity:SetColor( Color(255, 255, 255, 150) )
-			end
+			GhostEntity:SetColor( col and Color( col.r or 255, col.g or 255, col.b or 255, math.Clamp( col.a or 150, 50, 150 ) ) or Color( 255, 255, 255, 150 ) )
 
 			GhostEntity:SetAngles(Phys.Angle)
 			GhostEntity:SetPos(self:GetPos() + Phys.Pos - self.Offset)

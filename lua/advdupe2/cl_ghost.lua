@@ -144,14 +144,8 @@ local function MakeGhostsFromTable(EntTable)
 	end
 
 	local col = EntTable.Color
-	if col then
-		col = Color( col.r or 255, col.g or 255, col.b or 255, math.Clamp( col.a or 150, 50, 150 ) )
-	else
-		col = Color( 255, 255, 255, 150 )
-	end
-
 	GhostEntity:SetRenderMode( RENDERMODE_TRANSCOLOR )
-	GhostEntity:SetColor( col )
+	GhostEntity:SetColor( col and Color( col.r or 255, col.g or 255, col.b or 255, math.Clamp( col.a or 150, 50, 150 ) ) or Color( 255, 255, 255, 150 ) )
 	GhostEntity.Phys = EntTable.PhysicsObjects[0]
 
 	if util.IsValidRagdoll(EntTable.Model) then
