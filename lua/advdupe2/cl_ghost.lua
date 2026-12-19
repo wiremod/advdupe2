@@ -42,6 +42,7 @@ function AdvDupe2.LoadGhosts(dupe, info, moreinfo, name, preview)
 			AdvDupe2.GhostToSpawn[count] =
 			{
 				Model          = v.Model,
+				Color          = v.EntityMods and v.EntityMods.colour and v.EntityMods.colour.Color,
 				PhysicsObjects = v.PhysicsObjects
 			}
 
@@ -70,6 +71,7 @@ function AdvDupe2.LoadGhosts(dupe, info, moreinfo, name, preview)
 			AdvDupe2.GhostToSpawn[count] =
 			{
 				Model          = v.Model,
+				Color          = v.EntityMods and v.EntityMods.colour and v.EntityMods.colour.Color,
 				PhysicsObjects = v.PhysicsObjects
 			}
 
@@ -141,8 +143,9 @@ local function MakeGhostsFromTable(EntTable)
 		return
 	end
 
-	GhostEntity:SetRenderMode( RENDERMODE_TRANSALPHA )	--Was broken, making ghosts invisible
-	GhostEntity:SetColor( Color(255, 255, 255, 150) )
+	local col = EntTable.Color
+	GhostEntity:SetRenderMode( RENDERMODE_TRANSCOLOR )
+	GhostEntity:SetColor( col and Color( col.r or 255, col.g or 255, col.b or 255, math.Clamp( col.a or 150, 50, 150 ) ) or Color( 255, 255, 255, 150 ) )
 	GhostEntity.Phys = EntTable.PhysicsObjects[0]
 
 	if util.IsValidRagdoll(EntTable.Model) then
@@ -226,6 +229,7 @@ net.Receive("AdvDupe2_SendGhosts", 	function(len, ply, len2)
 		AdvDupe2.GhostToSpawn[i] =
 		{
 			Model = cache[net.ReadInt(16)],
+			Color = Color( net.ReadUInt(8), net.ReadUInt(8), net.ReadUInt(8), net.ReadUInt(8) ),
 			PhysicsObjects = {}
 		}
 
@@ -261,7 +265,7 @@ net.Receive("AdvDupe2_SendGhosts", 	function(len, ply, len2)
 end)
 
 net.Receive("AdvDupe2_AddGhost", function(len, ply, len2)
-	local ghost = {Model = net.ReadString(), PhysicsObjects = {}}
+	local ghost = {Model = net.ReadString(), Color = Color(net.ReadUInt(8), net.ReadUInt(8), net.ReadUInt(8), net.ReadUInt(8)), PhysicsObjects = {}}
 	for k = 0, net.ReadInt(8) do
 		ghost.PhysicsObjects[k] = {Angle = net.ReadAngle(), Pos = net.ReadVector()}
 	end
