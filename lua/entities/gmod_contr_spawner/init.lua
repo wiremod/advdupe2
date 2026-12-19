@@ -116,7 +116,7 @@ function ENT:AddGhosts()
 			GhostEntity:SetSolid( SOLID_VPHYSICS );
 			GhostEntity:SetNotSolid( true )
 
-			local col = EntTable.Color
+			local col = EntTable.EntityMods and EntTable.EntityMods.colour and EntTable.EntityMods.colour.Color
 			GhostEntity:SetRenderMode( RENDERMODE_TRANSCOLOR )
 			GhostEntity:SetColor( col and Color( col.r or 255, col.g or 255, col.b or 255, math.Clamp( col.a or 150, 50, 150 ) ) or Color( 255, 255, 255, 150 ) )
 
